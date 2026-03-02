@@ -1,0 +1,197 @@
+/* ==========================================================================
+   IN-CAD Sales Dashboard - Color System
+   ========================================================================== */
+
+:root {
+  /* Primary Brand Colors */
+  --primary: #2196f3;
+  --primary-dark: #1976d2;
+  --primary-light: #64b5f6;
+  --primary-bg: #e3f2fd;
+  
+  /* Status Colors - Traffic Light System */
+  --excellent: #2196f3;
+  --good: #4caf50;
+  --warning: #ffc107;
+  --critical: #f44336;
+  --neutral: #9e9e9e;
+  
+  /* Status Backgrounds (10% opacity) */
+  --excellent-bg: rgba(33, 150, 243, 0.1);
+  --good-bg: rgba(76, 175, 80, 0.1);
+  --warning-bg: rgba(255, 193, 7, 0.1);
+  --critical-bg: rgba(244, 67, 54, 0.1);
+  
+  /* Text Colors */
+  --text-primary: #212121;
+  --text-secondary: #757575;
+  --text-muted: #9e9e9e;
+  --text-inverse: #ffffff;
+  
+  /* Background Colors */
+  --bg-page: #ffffff;
+  --bg-card: #ffffff;
+  --bg-hover: #f5f5f5;
+  --bg-active: #eeeeee;
+  --bg-disabled: #fafafa;
+  
+  /* Border Colors */
+  --border-light: #e0e0e0;
+  --border-medium: #bdbdbd;
+  --border-dark: #9e9e9e;
+  
+  /* Chart Colors - Team */
+  --chart-oleg: #2196f3;
+  --chart-fabian: #4caf50;
+  --chart-joerg: #ff9800;
+  
+  /* Chart Colors - Pipeline Stages */
+  --stage-appointment: #e3f2fd;
+  --stage-qualified: #bbdefb;
+  --stage-presentation: #90caf9;
+  --stage-decision: #64b5f6;
+  --stage-contract: #42a5f5;
+  --stage-offer: #ff9800;
+  --stage-won: #4caf50;
+  --stage-lost: #f44336;
+  
+  /* Alert Colors */
+  --alert-info-bg: #e3f2fd;
+  --alert-info-text: #1565c0;
+  --alert-success-bg: #e8f5e9;
+  --alert-success-text: #2e7d32;
+  --alert-warning-bg: #fff8e1;
+  --alert-warning-text: #f57f17;
+  --alert-error-bg: #ffebee;
+  --alert-error-text: #c62828;
+  
+  /* Shadow */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+/* Status Text */
+.text-excellent { color: var(--excellent) !important; }
+.text-good { color: var(--good) !important; }
+.text-warning { color: var(--warning) !important; }
+.text-critical { color: var(--critical) !important; }
+.text-neutral { color: var(--neutral) !important; }
+
+/* Status Backgrounds */
+.bg-excellent { background-color: var(--excellent-bg) !important; }
+.bg-good { background-color: var(--good-bg) !important; }
+.bg-warning { background-color: var(--warning-bg) !important; }
+.bg-critical { background-color: var(--critical-bg) !important; }
+
+/* Status Borders */
+.border-excellent { border-color: var(--excellent) !important; }
+.border-good { border-color: var(--good) !important; }
+.border-warning { border-color: var(--warning) !important; }
+.border-critical { border-color: var(--critical) !important; }
+
+/* KPI Cards with Status Gradient */
+.kpi-card.status-excellent {
+  border-left: 4px solid var(--excellent);
+  background: linear-gradient(to right, var(--excellent-bg), var(--bg-card));
+}
+
+.kpi-card.status-good {
+  border-left: 4px solid var(--good);
+  background: linear-gradient(to right, var(--good-bg), var(--bg-card));
+}
+
+.kpi-card.status-warning {
+  border-left: 4px solid var(--warning);
+  background: linear-gradient(to right, var(--warning-bg), var(--bg-card));
+}
+
+.kpi-card.status-critical {
+  border-left: 4px solid var(--critical);
+  background: linear-gradient(to right, var(--critical-bg), var(--bg-card));
+}
+
+/* Trend Indicators */
+.trend {
+  font-size: 0.85em;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.trend-up-strong { color: var(--good); background-color: var(--good-bg); }
+.trend-up-strong::before { content: '↗↗ '; }
+
+.trend-up { color: var(--good); background-color: var(--good-bg); }
+.trend-up::before { content: '↗ '; }
+
+.trend-stable { color: var(--neutral); background-color: rgba(158, 158, 158, 0.1); }
+.trend-stable::before { content: '→ '; }
+
+.trend-down { color: var(--warning); background-color: var(--warning-bg); }
+.trend-down::before { content: '↘ '; }
+
+.trend-down-strong { color: var(--critical); background-color: var(--critical-bg); }
+.trend-down-strong::before { content: '↘↘ '; }
+
+/* Alert Boxes */
+.alert {
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  font-weight: 500;
+}
+
+.alert-info {
+  background-color: var(--alert-info-bg);
+  color: var(--alert-info-text);
+  border-left: 4px solid var(--primary);
+}
+
+.alert-success {
+  background-color: var(--alert-success-bg);
+  color: var(--alert-success-text);
+  border-left: 4px solid var(--good);
+}
+
+.alert-warning {
+  background-color: var(--alert-warning-bg);
+  color: var(--alert-warning-text);
+  border-left: 4px solid var(--warning);
+}
+
+.alert-error {
+  background-color: var(--alert-error-bg);
+  color: var(--alert-error-text);
+  border-left: 4px solid var(--critical);
+}
+
+/* Badges */
+.badge-excellent { background-color: var(--excellent); color: var(--text-inverse); }
+.badge-good { background-color: var(--good); color: var(--text-inverse); }
+.badge-warning { background-color: var(--warning); color: var(--text-primary); }
+.badge-critical { background-color: var(--critical); color: var(--text-inverse); }
+
+/* Progress Bars */
+.progress-bar {
+  height: 8px;
+  background-color: var(--bg-disabled);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.progress-fill.status-excellent { background-color: var(--excellent); }
+.progress-fill.status-good { background-color: var(--good); }
+.progress-fill.status-warning { background-color: var(--warning); }
+.progress-fill.status-critical { background-color: var(--critical); }
+
+/* Table Row Highlighting */
+tr.highlight-critical { background-color: var(--critical-bg) !important; }
+tr.highlight-warning { background-color: var(--warning-bg) !important; }
+tr.highlight-good { background-color: var(--good-bg) !important; }

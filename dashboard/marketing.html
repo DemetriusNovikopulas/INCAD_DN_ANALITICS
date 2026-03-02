@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IN-CAD Sales — Marketing</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/colors.css">
+  <link rel="stylesheet" href="css/typography.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <script src="js/dashboard-data.js"></script>
+  <script src="js/shared.js"></script>
+  <style>
+    .sub-tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+    .sub-tab{padding:6px 16px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;font-size:var(--font-size-sm)}
+    .sub-tab.active{background:var(--color-excellent);color:#fff;border-color:var(--color-excellent)}
+    .sub-content{display:none}.sub-content.active{display:block}
+    .grid-2-1{display:grid;grid-template-columns:2fr 1fr;gap:var(--spacing-xl)}
+    @media(max-width:1024px){.grid-2-1{grid-template-columns:1fr}}
+    .nav-alert-badge{width:8px;height:8px;border-radius:50%;display:inline-block;margin-left:4px;vertical-align:super}
+    .nav-alert-badge.badge-red{background:#f44336;display:inline-block!important}
+    .nav-alert-badge.badge-yellow{background:#ffc107;display:inline-block!important}
+    .trend-arrow{font-size:0.85em;margin-left:4px}
+    .trend-up{color:#4caf50}.trend-down{color:#f44336}.trend-flat{color:#9e9e9e}
+    .placeholder-panel{padding:24px;background:var(--color-bg);border:2px dashed var(--color-border);border-radius:8px;text-align:center;color:var(--color-text-secondary)}
+    .placeholder-panel h3{margin:0 0 8px;color:var(--color-text)}
+    .placeholder-panel code{background:rgba(0,0,0,0.05);padding:2px 6px;border-radius:3px;font-size:0.9em}
+    .data-footer{text-align:center;padding:16px;color:var(--color-text-secondary);font-size:var(--font-size-sm);border-top:1px solid var(--color-border);margin-top:32px}
+    .mini-funnel .funnel-bar{height:22px;font-size:11px}
+    .calc-input{padding:8px;border:1px solid var(--color-border);border-radius:4px;width:100px;font-size:var(--font-size-base)}
+    .calc-result{font-weight:bold;font-size:1.1em}
+    th.sortable{cursor:pointer;user-select:none}
+    th.sortable:hover{background:rgba(0,0,0,0.04)}
+    th.sortable::after{content:' ↕';opacity:0.3;font-size:0.8em}
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="index.html" class="nav-brand">IN-CAD Sales</a>
+    <div class="nav-links">
+        <a href="index.html" class="nav-link">Dashboard<span id="nav-badge-index" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="team.html" class="nav-link">Team<span id="nav-badge-team" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="pipeline.html" class="nav-link">Pipeline<span id="nav-badge-pipeline" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="rep.html" class="nav-link">Individual<span id="nav-badge-rep" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="analytics.html" class="nav-link">Analytics<span id="nav-badge-analytics" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="products.html" class="nav-link">Products<span id="nav-badge-products" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="marketing.html" class="nav-link active">Marketing<span id="nav-badge-marketing" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="tickets.html" class="nav-link">Tickets<span id="nav-badge-tickets" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="data.html" class="nav-link">Data<span id="nav-badge-data" class="nav-alert-badge" style="display:none"></span></a>
+    </div>
+    <div class="nav-period">
+      <span class="data-quality"><span class="data-quality-dot live"></span> Live Data</span>
+      <select id="period-select" onchange="switchPeriod(this.value)">
+        <option value="all">All Data</option>
+        <option value="3m">Last 3 Months</option>
+        <option value="1m">This Month</option>
+        <option value="1w">This Week</option>
+      </select>
+    </div>
+  </nav>
+
+  <script>
+    const CC = ["#2196f3","#4caf50","#ff9800","#9c27b0","#f44336","#00bcd4","#795548","#607d8b","#e91e63","#3f51b5"];
+    const fmt = (n) => n != null ? '€' + Number(n).toLocaleString('de-DE', {minimumFractionDigits: 0, maximumFractionDigits: 0}) : '€0';
+    const fmtN = (n) => n != null ? Number(n).toLocaleString('de-DE') : '0';
+    const fmtP = (n) => n != null ? Number(n).toFixed(1) + '%' : '0%';
+    const fmtH = (h) => h != null ? Number(h).toFixed(1) + 'h' : '0h';
+    const fmtK = (n) => n >= 1000 ? '€' + (n/1000).toFixed(1) + 'k' : fmt(n);
+
+    let currentPeriod = 'all';
+    const charts = {};
+
+    function D() { return DASHBOARD_DATA.periods[currentPeriod]; }
+    function salesTeam() { return D().team.filter(t => t.is_sales); }
+    function allTeam() { return D().team; }
+    function periodMult() { return {'all':20,'3m':3,'1m':1,'1w':0.25}[currentPeriod]; }
+
+    function switchPeriod(p) {
+      showLoading();
+      currentPeriod = p;
+      document.getElementById('period-select').value = p;
+      setTimeout(() => { renderPage(); updateNavBadges(); hideLoading(); }, 50);
+    }
+
+    function destroyCharts() {
+      Object.keys(charts).forEach(k => { if (charts[k]) { charts[k].destroy(); delete charts[k]; } });
+    }
+
+    function statusClass(pct) {
+      if (pct >= 1.0) return 'status-good';
+      if (pct >= 0.75) return 'status-warning';
+      return 'status-critical';
+    }
+
+    function colorForIdx(i) { return CC[i % CC.length]; }
+
+    function makeChart(id, cfg) {
+      const el = document.getElementById(id);
+      if (!el) return null;
+      if (typeof autoFormatChartLabels === 'function') autoFormatChartLabels(cfg);
+      charts[id] = new Chart(el, cfg);
+      return charts[id];
+    }
+
+    function switchSubTab(group, idx) {
+      document.querySelectorAll('.sub-tab[data-group="'+group+'"]').forEach((t,i) => t.classList.toggle('active', i===idx));
+      document.querySelectorAll('.sub-content[data-group="'+group+'"]').forEach((c,i) => c.classList.toggle('active', i===idx));
+    }
+
+    function trendArrow(cur, prev) {
+      if (prev === 0 && cur === 0) return '<span class="trend-arrow trend-flat">→</span>';
+      if (prev === 0) return '<span class="trend-arrow trend-up">↑</span>';
+      const pct = ((cur - prev) / Math.abs(prev) * 100).toFixed(1);
+      if (cur > prev) return `<span class="trend-arrow trend-up">↑${pct}%</span>`;
+      if (cur < prev) return `<span class="trend-arrow trend-down">↓${Math.abs(pct)}%</span>`;
+      return '<span class="trend-arrow trend-flat">→</span>';
+    }
+
+    function updateNavBadges() {
+      const d = D();
+      const pipe = document.getElementById('nav-badge-pipeline');
+      const teamB = document.getElementById('nav-badge-team');
+      if (pipe) {
+        if ((d.stale_deals_count||0) > 10) { pipe.className = 'nav-alert-badge badge-red'; pipe.style.display = ''; }
+        else { pipe.style.display = 'none'; pipe.className = 'nav-alert-badge'; }
+      }
+      if (teamB) {
+        const team = salesTeam();
+        const mult = periodMult();
+        const rt = d.kpi_monthly_target * mult;
+        const lowPerf = team.some(t => rt > 0 && t.revenue / rt < 0.5);
+        if (lowPerf) { teamB.className = 'nav-alert-badge badge-yellow'; teamB.style.display = ''; }
+        else { teamB.style.display = 'none'; teamB.className = 'nav-alert-badge'; }
+      }
+    }
+
+    document.addEventListener('keydown', function(e) {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key === 'f' || e.key === 'F' || e.key === '?') return;
+      const pages = ['index.html','team.html','pipeline.html','rep.html','analytics.html','products.html','marketing.html'];
+      const num = parseInt(e.key);
+      if (num >= 1 && num <= 7) { window.location.href = pages[num-1]; return; }
+      if (e.key === 'r' || e.key === 'R') { renderPage(); return; }
+      if (e.key === 'p' || e.key === 'P') { window.print(); return; }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('rep')) {
+        window._initialRep = params.get('rep');
+      }
+      renderPage();
+      updateNavBadges();
+    });
+  </script>
+
+  <main class="main">
+    <h1 class="page-title">Marketing & Email Analysis <span class="period-badge" id="period-label"></span></h1>
+    <div class="kpi-grid" id="mkt-kpis"></div>
+
+    <div class="alert-info alert">Email data shows only emails logged in HubSpot. Many emails may be sent outside HubSpot (Outlook, Gmail) and not tracked here.</div>
+
+    <div class="grid-2">
+      <div class="chart-container">
+        <div class="chart-title">Email Activity Trend</div>
+        <div class="chart-wrapper" style="height:300px"><canvas id="chart-email-trend"></canvas></div>
+      </div>
+      <div class="chart-container">
+        <div class="chart-title">Emails by Rep</div>
+        <div class="chart-wrapper" style="height:300px"><canvas id="chart-email-rep"></canvas></div>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-title">Email Efficiency Analysis</div>
+      <table><thead><tr><th>Rep</th><th class="text-right">Sent</th><th class="text-right">Received</th><th class="text-right">Deals Won</th><th class="text-right">Emails/Deal</th><th class="text-right">Efficiency</th></tr></thead><tbody id="email-body"></tbody></table>
+    </div>
+
+    <div class="chart-container">
+      <div class="chart-title">Emails Sent by Rep (Monthly Trend)</div>
+      <div class="chart-wrapper" style="height:350px"><canvas id="chart-email-monthly-rep"></canvas></div>
+    </div>
+
+    <div class="chart-container">
+      <div class="chart-title">Competitor Mentions (from Notes)</div>
+      <div class="chart-wrapper" style="height:300px"><canvas id="chart-comp"></canvas></div>
+    </div>
+    <div class="table-container">
+      <div class="table-title">Competitor Analysis</div>
+      <table><thead><tr><th>Competitor</th><th class="text-right">Mentions</th></tr></thead><tbody id="comp-body"></tbody></table>
+    </div>
+
+    <div class="table-container">
+      <div class="table-title">Lead Source Analysis</div>
+      <div class="placeholder-panel">
+        <h3>Lead Source Distribution</h3>
+        <p>Requires <code>hs_analytics_source</code> deal property in HubSpot export.</p>
+        <p>Current data coverage: <strong>0%</strong> (property not yet exported).</p>
+        <p>Once available, this section will show: Source performance table, Lead source distribution chart,<br>
+        Source trend over time, and Source Quality Matrix.</p>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-title">Referral Partners</div>
+      <div class="placeholder-panel">
+        <h3>Top Referral Partners</h3>
+        <p>Requires <code>referral_source</code> deal property (estimated 16% fill rate in HubSpot).</p>
+        <p>Once exported, will show: Partner leaderboard, revenue attribution, and conversion rates.</p>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-title">Data Quality Overview</div>
+      <div id="data-quality" style="padding:16px"></div>
+    </div>
+  </main>
+
+  <script>
+    function renderPage() {
+      destroyCharts();
+      const d = D();
+      const team = salesTeam();
+      document.getElementById('period-label').textContent = d.label;
+
+      document.getElementById('mkt-kpis').innerHTML = `
+        <div class="kpi-card status-neutral"><div class="kpi-label">Emails Sent</div><div class="kpi-value">${fmtN(d.emails.sent)}</div></div>
+        <div class="kpi-card status-neutral"><div class="kpi-label">Emails Received</div><div class="kpi-value">${fmtN(d.emails.received)}</div></div>
+        <div class="kpi-card status-neutral"><div class="kpi-label">Emails/Won Deal</div><div class="kpi-value">${d.revenue.won_count > 0 ? (d.emails.sent/d.revenue.won_count).toFixed(1) : '-'}</div></div>
+        <div class="kpi-card status-neutral"><div class="kpi-label">Competitor Mentions</div><div class="kpi-value">${(d.competitors||[]).reduce((s,c)=>s+c.mentions,0)}</div></div>
+      `;
+
+      const bm = d.by_month || [];
+      if (bm.length > 0) {
+        makeChart('chart-email-trend', {
+          type:'bar', data:{
+            labels:bm.map(m=>m.month),
+            datasets:[
+              {label:'Sent',data:bm.map(m=>m.emails_sent),backgroundColor:'#2196f3',borderRadius:4},
+              {label:'Received',data:bm.map(m=>m.emails_received),backgroundColor:'#4caf50',borderRadius:4}
+            ]
+          },
+          options:{responsive:true,maintainAspectRatio:false,plugins:{datalabels:{display:true,font:{size:9}},legend:{display:true}},scales:{y:{beginAtZero:true}}},
+          plugins:[ChartDataLabels]
+        });
+      }
+
+      makeChart('chart-email-rep', {
+        type:'bar', data:{
+          labels:team.map(t=>t.name),
+          datasets:[
+            {label:'Sent',data:team.map(t=>t.emails_sent),backgroundColor:'#2196f3',borderRadius:4},
+            {label:'Received',data:team.map(t=>t.emails_received),backgroundColor:'#4caf50',borderRadius:4}
+          ]
+        },
+        options:{responsive:true,maintainAspectRatio:false,plugins:{datalabels:{display:true,font:{size:9}},legend:{display:true}},scales:{y:{beginAtZero:true}}},
+        plugins:[ChartDataLabels]
+      });
+
+      document.getElementById('email-body').innerHTML = team.map(t => {
+        const epd = t.deals_won > 0 ? (t.emails_sent/t.deals_won).toFixed(1) : '-';
+        const eff = t.deals_won > 0 ? (t.emails_sent/t.deals_won < 15 ? 'HIGH' : t.emails_sent/t.deals_won < 30 ? 'MEDIUM' : 'LOW') : '-';
+        const cls = eff === 'HIGH' ? 'badge-good' : eff === 'MEDIUM' ? 'badge-warning' : eff === 'LOW' ? 'badge-critical' : 'badge-neutral';
+        return `<tr><td>${t.name}</td><td class="text-right">${t.emails_sent}</td><td class="text-right">${t.emails_received}</td><td class="text-right">${t.deals_won}</td><td class="text-right">${epd}</td><td class="text-right"><span class="${cls} badge">${eff}</span></td></tr>`;
+      }).join('');
+
+      // Emails by Rep monthly trend
+      const ebrm = d.emails_by_rep_monthly || [];
+      if (ebrm.length > 0) {
+        const allReps = new Set();
+        ebrm.forEach(m => Object.keys(m.by_owner).forEach(r => allReps.add(r)));
+        const repArr = [...allReps].filter(r => !r.startsWith('ID:') && r !== 'Unknown');
+        const mLabels = ebrm.map(m => m.month);
+        makeChart('chart-email-monthly-rep', {
+          type: 'bar', data: {
+            labels: mLabels,
+            datasets: repArr.map((r, i) => ({
+              label: r,
+              data: ebrm.map(m => (m.by_owner[r] || {}).sent || 0),
+              backgroundColor: colorForIdx(i),
+              stack: 'emails', borderRadius: 2
+            }))
+          },
+          options: {responsive:true,maintainAspectRatio:false,plugins:{datalabels:{display:false},legend:{display:true,position:'bottom'}},scales:{y:{beginAtZero:true,stacked:true},x:{stacked:true}}}
+        });
+      }
+
+      const comp = d.competitors || [];
+      if (comp.length > 0) {
+        const maxM = Math.max(...comp.map(c=>c.mentions)) + 10;
+        makeChart('chart-comp', {
+          type:'bar', data:{
+            labels:comp.map(c=>c.name),
+            datasets:[{label:'Mentions in Notes',data:comp.map(c=>c.mentions),backgroundColor:'#ff9800',borderRadius:4}]
+          },
+          options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{datalabels:{display:true,anchor:'end',align:'right',font:{size:10}},legend:{display:false}},scales:{x:{beginAtZero:true,max:maxM}}},
+          plugins:[ChartDataLabels]
+        });
+      }
+      document.getElementById('comp-body').innerHTML = comp.map(c =>
+        `<tr><td>${c.name}</td><td class="text-right">${c.mentions}</td></tr>`
+      ).join('') || '<tr><td colspan="2" class="text-center text-secondary">No competitor mentions found in notes for this period</td></tr>';
+
+      // Data Quality Panel
+      document.getElementById('data-quality').innerHTML = `<table><thead><tr><th>Data Source</th><th class="text-right">Coverage</th><th>Status</th></tr></thead><tbody>
+        <tr><td>Deals (core data)</td><td class="text-right">100%</td><td><span class="badge-good badge">Full</span></td></tr>
+        <tr><td>Calls</td><td class="text-right">100%</td><td><span class="badge-good badge">Full</span></td></tr>
+        <tr><td>Emails</td><td class="text-right">100%</td><td><span class="badge-good badge">Full</span></td></tr>
+        <tr><td>Meetings</td><td class="text-right">100%</td><td><span class="badge-good badge">Full</span></td></tr>
+        <tr><td>hs_analytics_source</td><td class="text-right">0%</td><td><span class="badge-critical badge">Not Exported</span></td></tr>
+        <tr><td>referral_source</td><td class="text-right">~16%</td><td><span class="badge-warning badge">Low Coverage</span></td></tr>
+        <tr><td>closed_lost_reason</td><td class="text-right"><1%</td><td><span class="badge-critical badge">Minimal</span></td></tr>
+        <tr><td>hs_deal_score</td><td class="text-right">0%</td><td><span class="badge-critical badge">Not Exported</span></td></tr>
+      </tbody></table>`;
+    }
+  </script>
+
+  <footer class="data-footer">
+    <script>document.currentScript.parentElement.innerHTML = 'Data updated: ' + (DASHBOARD_DATA.meta.generated_at || '').slice(0,16).replace('T',' ') + ' UTC | Source: HubSpot CRM API | Press ? for keyboard shortcuts';</script>
+  </footer>
+</body>
+</html>

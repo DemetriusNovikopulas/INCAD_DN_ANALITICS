@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IN-CAD Sales — Team</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/colors.css">
+  <link rel="stylesheet" href="css/typography.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <script src="js/dashboard-data.js"></script>
+  <script src="js/shared.js"></script>
+  <style>
+    .sub-tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+    .sub-tab{padding:6px 16px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;font-size:var(--font-size-sm)}
+    .sub-tab.active{background:var(--color-excellent);color:#fff;border-color:var(--color-excellent)}
+    .sub-content{display:none}.sub-content.active{display:block}
+    .grid-2-1{display:grid;grid-template-columns:2fr 1fr;gap:var(--spacing-xl)}
+    @media(max-width:1024px){.grid-2-1{grid-template-columns:1fr}}
+    .nav-alert-badge{width:8px;height:8px;border-radius:50%;display:inline-block;margin-left:4px;vertical-align:super}
+    .nav-alert-badge.badge-red{background:#f44336;display:inline-block!important}
+    .nav-alert-badge.badge-yellow{background:#ffc107;display:inline-block!important}
+    .trend-arrow{font-size:0.85em;margin-left:4px}
+    .trend-up{color:#4caf50}.trend-down{color:#f44336}.trend-flat{color:#9e9e9e}
+    .placeholder-panel{padding:24px;background:var(--color-bg);border:2px dashed var(--color-border);border-radius:8px;text-align:center;color:var(--color-text-secondary)}
+    .placeholder-panel h3{margin:0 0 8px;color:var(--color-text)}
+    .placeholder-panel code{background:rgba(0,0,0,0.05);padding:2px 6px;border-radius:3px;font-size:0.9em}
+    .data-footer{text-align:center;padding:16px;color:var(--color-text-secondary);font-size:var(--font-size-sm);border-top:1px solid var(--color-border);margin-top:32px}
+    .mini-funnel .funnel-bar{height:22px;font-size:11px}
+    .calc-input{padding:8px;border:1px solid var(--color-border);border-radius:4px;width:100px;font-size:var(--font-size-base)}
+    .calc-result{font-weight:bold;font-size:1.1em}
+    th.sortable{cursor:pointer;user-select:none}
+    th.sortable:hover{background:rgba(0,0,0,0.04)}
+    th.sortable::after{content:' ↕';opacity:0.3;font-size:0.8em}
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="index.html" class="nav-brand">IN-CAD Sales</a>
+    <div class="nav-links">
+        <a href="index.html" class="nav-link">Dashboard<span id="nav-badge-index" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="team.html" class="nav-link active">Team<span id="nav-badge-team" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="pipeline.html" class="nav-link">Pipeline<span id="nav-badge-pipeline" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="rep.html" class="nav-link">Individual<span id="nav-badge-rep" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="analytics.html" class="nav-link">Analytics<span id="nav-badge-analytics" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="products.html" class="nav-link">Products<span id="nav-badge-products" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="marketing.html" class="nav-link">Marketing<span id="nav-badge-marketing" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="tickets.html" class="nav-link">Tickets<span id="nav-badge-tickets" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="data.html" class="nav-link">Data<span id="nav-badge-data" class="nav-alert-badge" style="display:none"></span></a>
+    </div>
+    <div class="nav-period">
+      <span class="data-quality"><span class="data-quality-dot live"></span> Live Data</span>
+      <select id="period-select" onchange="switchPeriod(this.value)">
+        <option value="all">All Data</option>
+        <option value="3m">Last 3 Months</option>
+        <option value="1m">This Month</option>
+        <option value="1w">This Week</option>
+      </select>
+    </div>
+  </nav>
+
+  <script>
+    const CC = ["#2196f3","#4caf50","#ff9800","#9c27b0","#f44336","#00bcd4","#795548","#607d8b","#e91e63","#3f51b5"];
+    const fmt = (n) => n != null ? '€' + Number(n).toLocaleString('de-DE', {minimumFractionDigits: 0, maximumFractionDigits: 0}) : '€0';
+    const fmtN = (n) => n != null ? Number(n).toLocaleString('de-DE') : '0';
+    const fmtP = (n) => n != null ? Number(n).toFixed(1) + '%' : '0%';
+    const fmtH = (h) => h != null ? Number(h).toFixed(1) + 'h' : '0h';
+    const fmtK = (n) => n >= 1000 ? '€' + (n/1000).toFixed(1) + 'k' : fmt(n);
+
+    let currentPeriod = 'all';
+    const charts = {};
+
+    function D() { return DASHBOARD_DATA.periods[currentPeriod]; }
+    function salesTeam() { return D().team.filter(t => t.is_sales); }
+    function allTeam() { return D().team; }
+    function periodMult() { return {'all':20,'3m':3,'1m':1,'1w':0.25}[currentPeriod]; }
+
+    function switchPeriod(p) {
+      showLoading();
+      currentPeriod = p;
+      document.getElementById('period-select').value = p;
+      setTimeout(() => { renderPage(); updateNavBadges(); hideLoading(); }, 50);
+    }
+
+    function destroyCharts() {
+      Object.keys(charts).forEach(k => { if (charts[k]) { charts[k].destroy(); delete charts[k]; } });
+    }
+
+    function statusClass(pct) {
+      if (pct >= 1.0) return 'status-good';
+      if (pct >= 0.75) return 'status-warning';
+      return 'status-critical';
+    }
+
+    function colorForIdx(i) { return CC[i % CC.length]; }
+
+    function makeChart(id, cfg) {
+      const el = document.getElementById(id);
+      if (!el) return null;
+      if (typeof autoFormatChartLabels === 'function') autoFormatChartLabels(cfg);
+      charts[id] = new Chart(el, cfg);
+      return charts[id];
+    }
+
+    function switchSubTab(group, idx) {
+      document.querySelectorAll('.sub-tab[data-group="'+group+'"]').forEach((t,i) => t.classList.toggle('active', i===idx));
+      document.querySelectorAll('.sub-content[data-group="'+group+'"]').forEach((c,i) => c.classList.toggle('active', i===idx));
+    }
+
+    function trendArrow(cur, prev) {
+      if (prev === 0 && cur === 0) return '<span class="trend-arrow trend-flat">→</span>';
+      if (prev === 0) return '<span class="trend-arrow trend-up">↑</span>';
+      const pct = ((cur - prev) / Math.abs(prev) * 100).toFixed(1);
+      if (cur > prev) return `<span class="trend-arrow trend-up">↑${pct}%</span>`;
+      if (cur < prev) return `<span class="trend-arrow trend-down">↓${Math.abs(pct)}%</span>`;
+      return '<span class="trend-arrow trend-flat">→</span>';
+    }
+
+    function updateNavBadges() {
+      const d = D();
+      const pipe = document.getElementById('nav-badge-pipeline');
+      const teamB = document.getElementById('nav-badge-team');
+      if (pipe) {
+        if ((d.stale_deals_count||0) > 10) { pipe.className = 'nav-alert-badge badge-red'; pipe.style.display = ''; }
+        else { pipe.style.display = 'none'; pipe.className = 'nav-alert-badge'; }
+      }
+      if (teamB) {
+        const team = salesTeam();
+        const mult = periodMult();
+        const rt = d.kpi_monthly_target * mult;
+        const lowPerf = team.some(t => rt > 0 && t.revenue / rt < 0.5);
+        if (lowPerf) { teamB.className = 'nav-alert-badge badge-yellow'; teamB.style.display = ''; }
+        else { teamB.style.display = 'none'; teamB.className = 'nav-alert-badge'; }
+      }
+    }
+
+    document.addEventListener('keydown', function(e) {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key === 'f' || e.key === 'F' || e.key === '?') return;
+      const pages = ['index.html','team.html','pipeline.html','rep.html','analytics.html','products.html','marketing.html'];
+      const num = parseInt(e.key);
+      if (num >= 1 && num <= 7) { window.location.href = pages[num-1]; return; }
+      if (e.key === 'r' || e.key === 'R') { renderPage(); return; }
+      if (e.key === 'p' || e.key === 'P') { window.print(); return; }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('rep')) {
+        window._initialRep = params.get('rep');
+      }
+      renderPage();
+      updateNavBadges();
+    });
+  </script>
+
+  <main class="main">
+    <h1 class="page-title">Team Performance <span class="period-badge" id="period-label"></span></h1>
+    <div class="kpi-grid" id="team-kpis"></div>
+
+    <div class="table-container">
+      <div class="table-title" id="leaders-title">Period Leaders</div>
+      <div id="leaders-content" style="padding:16px"></div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-title" id="comparison-title">Period Comparison</div>
+      <div id="comparison-content"></div>
+    </div>
+
+    <div class="chart-container">
+      <div class="chart-title">Revenue vs Target by Rep</div>
+      <div class="chart-wrapper" style="height:300px"><canvas id="chart-rev-target"></canvas></div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-title">Detailed Performance</div>
+      <table><thead id="perf-head"></thead><tbody id="perf-body"></tbody></table>
+    </div>
+
+    <div class="table-container">
+      <div class="table-title" id="call-title">Call Activity Details</div>
+      <table><thead id="call-head"></thead><tbody id="call-body"></tbody></table>
+      <div id="call-alert" style="padding:12px"></div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-title" id="talk-title">Total Talk Time Summary</div>
+      <div class="kpi-grid" id="talk-kpis"></div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-title" id="demo-title">Demos / Vorführung Analysis</div>
+      <table><thead><tr><th>Rep</th><th class="text-right">Demos</th><th class="text-right">Deals Won</th><th class="text-right">Demo-to-Won</th><th class="text-right">Demos/Week</th></tr></thead><tbody id="demo-body"></tbody></table>
+    </div>
+
+    <div class="grid-2">
+      <div class="chart-container">
+        <div class="chart-title">Revenue by Rep (Monthly)</div>
+        <div class="chart-wrapper" style="height:350px"><canvas id="chart-rev-rep"></canvas></div>
+      </div>
+      <div class="chart-container">
+        <div class="chart-title">Activity Comparison (Calls, Demos, Emails)</div>
+        <div class="chart-wrapper" style="height:350px"><canvas id="chart-activity"></canvas></div>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-title" id="tele-title">Telemarketing Efficiency</div>
+      <table><thead><tr><th>Rep</th><th class="text-right">Calls</th><th class="text-right">Target</th><th class="text-right">Execution%</th><th class="text-right">Talk Time</th><th class="text-right">Avg/Call</th><th class="text-right">Revenue/Call</th><th class="text-right">Emails/Deal</th></tr></thead><tbody id="tele-body"></tbody></table>
+    </div>
+
+    <div class="chart-container">
+      <div class="chart-title">Weekly Activity Trend</div>
+      <div class="chart-wrapper" style="height:350px"><canvas id="chart-weekly"></canvas></div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-title">Email Efficiency</div>
+      <table><thead><tr><th>Rep</th><th class="text-right">Sent</th><th class="text-right">Received</th><th class="text-right">Ratio S:R</th><th class="text-right">Emails/Won Deal</th><th class="text-right">Efficiency</th></tr></thead><tbody id="email-eff-body"></tbody></table>
+    </div>
+
+    <div class="chart-container">
+      <div class="chart-title">Connect Rate Trend (Last 12 Weeks)</div>
+      <div class="chart-wrapper" style="height:280px"><canvas id="chart-connect-rate"></canvas></div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-title">Call Direction Breakdown</div>
+      <table><thead><tr><th>Rep</th><th class="text-right">Outbound</th><th class="text-right">Inbound</th><th class="text-right">Connected</th><th class="text-right">Connect%</th></tr></thead><tbody id="call-dir-body"></tbody></table>
+    </div>
+  </main>
+
+  <script>
+    function renderPage() {
+      destroyCharts();
+      const d = D();
+      const team = salesTeam();
+      const mult = periodMult();
+      const repTarget = d.kpi_monthly_target * mult;
+      const weeks = mult >= 1 ? mult * 4.33 : 1;
+      const callTarget = Math.round(25 * weeks);
+      document.getElementById('period-label').textContent = d.label;
+
+      // KPIs
+      const totalRev = team.reduce((s,t) => s+t.revenue, 0);
+      const totalTarget = team.length * repTarget;
+      const totalCalls = team.reduce((s,t) => s+t.calls, 0);
+      const totalHours = team.reduce((s,t) => s+t.call_hours, 0);
+      document.getElementById('team-kpis').innerHTML = `
+        <div class="kpi-card ${statusClass(totalRev/totalTarget)}"><div class="kpi-label">Team Revenue</div><div class="kpi-value">${fmt(totalRev)}</div><div class="kpi-trend">${fmtP(totalRev/totalTarget*100)} of ${fmt(totalTarget)}</div></div>
+        <div class="kpi-card status-neutral"><div class="kpi-label">Total Calls</div><div class="kpi-value">${fmtN(totalCalls)}</div><div class="kpi-trend">Target: ${fmtN(callTarget * team.length)}</div></div>
+        <div class="kpi-card status-neutral"><div class="kpi-label">Total Talk Time</div><div class="kpi-value">${fmtH(totalHours)}</div></div>
+        <div class="kpi-card status-neutral"><div class="kpi-label">Active Sales Reps</div><div class="kpi-value">${d.active_sales_count}</div></div>
+        <div class="kpi-card status-neutral"><div class="kpi-label">Outbound / Inbound</div><div class="kpi-value">${fmtN(d.calls.outbound||0)} / ${fmtN(d.calls.inbound||0)}</div><div class="kpi-trend">Connect: ${d.calls.connect_rate||0}%</div></div>
+        <div class="kpi-card status-neutral"><div class="kpi-label">Avg Revenue/Call</div><div class="kpi-value">${fmt(d.revenue_per_call||0)}</div><div class="kpi-trend">Activity/Deal: ${d.activity_per_deal||0}</div></div>
+      `;
+
+      // Leaders
+      const byRev = [...team].sort((a,b)=>b.revenue-a.revenue);
+      const byCalls = [...team].sort((a,b)=>b.calls-a.calls);
+      const byWR = [...team].filter(t=>t.deals_won+t.deals_lost>0).sort((a,b)=>b.win_rate-a.win_rate);
+      const byDemos = [...team].sort((a,b)=>b.demos-a.demos);
+      document.getElementById('leaders-title').textContent = 'Period Leaders — ' + d.label;
+      document.getElementById('leaders-content').innerHTML = `<div class="kpi-grid">
+        <div class="kpi-card status-good"><div class="kpi-label">Revenue Leader</div><div class="kpi-value">${byRev[0]?.name||'-'}</div><div class="kpi-trend">${fmt(byRev[0]?.revenue||0)}</div></div>
+        <div class="kpi-card status-good"><div class="kpi-label">Most Calls</div><div class="kpi-value">${byCalls[0]?.name||'-'}</div><div class="kpi-trend">${fmtN(byCalls[0]?.calls||0)} calls</div></div>
+        <div class="kpi-card status-good"><div class="kpi-label">Best Win Rate</div><div class="kpi-value">${byWR[0]?.name||'-'}</div><div class="kpi-trend">${byWR[0]?.win_rate||0}%</div></div>
+        <div class="kpi-card status-good"><div class="kpi-label">Most Demos</div><div class="kpi-value">${byDemos[0]?.name||'-'}</div><div class="kpi-trend">${byDemos[0]?.demos||0} demos</div></div>
+      </div>`;
+
+      // Period comparison
+      const bm = d.by_month || [];
+      if (bm.length >= 2) {
+        const cur = bm[bm.length-1], prev = bm[bm.length-2];
+        document.getElementById('comparison-title').textContent = 'Comparison: ' + cur.month + ' vs ' + prev.month;
+        const delta = (c,p) => p>0 ? ((c-p)/p*100).toFixed(1)+'%' : (c>0?'+∞':'-');
+        const cls = (c,p) => c>=p?'change-positive':'change-negative';
+        document.getElementById('comparison-content').innerHTML = `<table><thead><tr><th>Metric</th><th class="text-right">${prev.month}</th><th class="text-right">${cur.month}</th><th class="text-right">Δ</th></tr></thead><tbody>
+          <tr><td>Revenue</td><td class="text-right">${fmt(prev.revenue)}</td><td class="text-right">${fmt(cur.revenue)}</td><td class="text-right ${cls(cur.revenue,prev.revenue)}">${delta(cur.revenue,prev.revenue)}</td></tr>
+          <tr><td>Calls</td><td class="text-right">${fmtN(prev.calls)}</td><td class="text-right">${fmtN(cur.calls)}</td><td class="text-right ${cls(cur.calls,prev.calls)}">${delta(cur.calls,prev.calls)}</td></tr>
+          <tr><td>Won Deals</td><td class="text-right">${prev.won}</td><td class="text-right">${cur.won}</td><td class="text-right ${cls(cur.won,prev.won)}">${delta(cur.won,prev.won)}</td></tr>
+          <tr><td>Lost Deals</td><td class="text-right">${prev.lost}</td><td class="text-right">${cur.lost}</td><td class="text-right ${cls(prev.lost,cur.lost)}">${delta(cur.lost,prev.lost)}</td></tr>
+        </tbody></table>`;
+      }
+
+      // Revenue vs Target chart
+      makeChart('chart-rev-target', {
+        type: 'bar', data: {
+          labels: team.map(t=>t.name),
+          datasets: [
+            {label:'Revenue',data:team.map(t=>t.revenue),backgroundColor:'#2196f3',borderRadius:4},
+            {label:'Target',data:team.map(()=>repTarget),backgroundColor:'rgba(244,67,54,0.2)',borderColor:'#f44336',borderWidth:1,borderRadius:4}
+          ]
+        },
+        options: {indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{datalabels:{display:true,anchor:'end',align:'right',formatter:v=>fmtK(v),font:{size:10}},legend:{display:true}},scales:{x:{beginAtZero:true,ticks:{callback:v=>'€'+(v/1000).toFixed(0)+'k'}}}},
+        plugins: [ChartDataLabels]
+      });
+
+      // Detailed performance with sortable columns
+      document.getElementById('perf-head').innerHTML = '<tr><th>Rep</th><th class="text-right sortable" onclick="sortTeamTable(1)">Revenue</th><th class="text-right">Target</th><th class="text-right sortable" onclick="sortTeamTable(3)">%</th><th class="text-right sortable" onclick="sortTeamTable(4)">Won</th><th class="text-right sortable" onclick="sortTeamTable(5)">Lost</th><th class="text-right sortable" onclick="sortTeamTable(6)">Win%</th><th class="text-right sortable" onclick="sortTeamTable(7)">Calls</th><th class="text-right">Talk Time</th><th class="text-right">Emails</th><th class="text-right">Meetings</th><th class="text-right sortable" onclick="sortTeamTable(11)">Demos</th></tr>';
+      window._teamData = team;
+      window._repTarget = repTarget;
+      renderPerfTable(team, repTarget);
+
+      // Call Activity
+      document.getElementById('call-title').textContent = 'Call Activity Details — Target: ' + callTarget + ' calls/person';
+      document.getElementById('call-head').innerHTML = '<tr><th>Rep</th><th class="text-right">Calls</th><th class="text-right">Target</th><th class="text-right">Execution%</th><th class="text-right">Talk Time</th><th class="text-right">Avg Duration</th></tr>';
+      document.getElementById('call-body').innerHTML = team.map(t => {
+        const exec = callTarget > 0 ? (t.calls/callTarget*100).toFixed(1) : 0;
+        const avgMin = t.calls > 0 ? (t.call_hours*60/t.calls).toFixed(1) : 0;
+        return `<tr><td>${t.name}</td><td class="text-right">${fmtN(t.calls)}</td><td class="text-right">${callTarget}</td><td class="text-right"><span class="${exec>=80?'badge-good':exec>=50?'badge-warning':'badge-critical'} badge">${exec}%</span></td><td class="text-right">${fmtH(t.call_hours)}</td><td class="text-right">${avgMin} min</td></tr>`;
+      }).join('');
+      const teamExec = callTarget > 0 ? (totalCalls / (callTarget * team.length) * 100).toFixed(1) : 0;
+      document.getElementById('call-alert').innerHTML = `<div class="alert-info alert">Team call target execution: <strong>${teamExec}%</strong> (${fmtN(totalCalls)} / ${fmtN(callTarget * team.length)})</div>`;
+
+      // Talk Time Summary
+      document.getElementById('talk-title').textContent = 'Total Talk Time — ' + d.label;
+      document.getElementById('talk-kpis').innerHTML = team.map(t =>
+        `<div class="kpi-card status-neutral"><div class="kpi-label">${t.name}</div><div class="kpi-value">${fmtH(t.call_hours)}</div><div class="kpi-trend">${fmtN(t.calls)} calls</div></div>`
+      ).join('');
+
+      // Demos
+      document.getElementById('demo-title').textContent = 'Demos / Vorführung Analysis — ' + d.label;
+      document.getElementById('demo-body').innerHTML = team.map(t => {
+        const d2w = t.demos > 0 && t.deals_won > 0 ? (t.deals_won/t.demos).toFixed(2) : '-';
+        const dpw = weeks > 0 ? (t.demos/weeks).toFixed(1) : 0;
+        return `<tr><td>${t.name}</td><td class="text-right">${t.demos}</td><td class="text-right">${t.deals_won}</td><td class="text-right">${d2w}</td><td class="text-right">${dpw}</td></tr>`;
+      }).join('');
+
+      // Revenue by Rep chart
+      const repMonths = {};
+      team.forEach(t => { if (t.monthly) t.monthly.forEach(m => { repMonths[m.month] = true; }); });
+      const mLabels = Object.keys(repMonths).sort();
+      if (mLabels.length > 0) {
+        makeChart('chart-rev-rep', {
+          type: 'bar', data: {
+            labels: mLabels,
+            datasets: team.map((t, i) => ({
+              label: t.name,
+              data: mLabels.map(m => { const mm = (t.monthly||[]).find(x => x.month === m); return mm ? mm.revenue : 0; }),
+              backgroundColor: colorForIdx(i), borderRadius: 2, stack: 'rev'
+            }))
+          },
+          options: {responsive:true,maintainAspectRatio:false,plugins:{datalabels:{display:false},legend:{display:true,position:'bottom'}},scales:{y:{beginAtZero:true,stacked:true,ticks:{callback:v=>'€'+(v/1000).toFixed(0)+'k'}},x:{stacked:true}}}
+        });
+      }
+
+      // Activity comparison chart
+      makeChart('chart-activity', {
+        type: 'bar', data: {
+          labels: team.map(t=>t.name),
+          datasets: [
+            {label:'Calls',data:team.map(t=>t.calls),backgroundColor:'#2196f3'},
+            {label:'Demos ×10',data:team.map(t=>t.demos*10),backgroundColor:'#4caf50'},
+            {label:'Emails Sent',data:team.map(t=>t.emails_sent),backgroundColor:'#ff9800'}
+          ]
+        },
+        options: {responsive:true,maintainAspectRatio:false,plugins:{datalabels:{display:true,anchor:'end',align:'top',font:{size:9},formatter:(v,ctx)=>ctx.datasetIndex===1?v/10:v},legend:{display:true,position:'bottom'}},scales:{y:{beginAtZero:true}}},
+        plugins: [ChartDataLabels]
+      });
+
+      // Telemarketing (with Emails/Deal)
+      document.getElementById('tele-title').textContent = 'Telemarketing Efficiency — ' + d.label;
+      document.getElementById('tele-body').innerHTML = team.map(t => {
+        const exec = callTarget > 0 ? (t.calls/callTarget*100).toFixed(1) : 0;
+        const avgMin = t.calls > 0 ? (t.call_hours*60/t.calls).toFixed(1) : 0;
+        const rpc = t.calls > 0 ? (t.revenue/t.calls).toFixed(2) : '-';
+        const epd = t.deals_won > 0 ? (t.emails_sent/t.deals_won).toFixed(1) : '-';
+        return `<tr><td>${t.name}</td><td class="text-right">${fmtN(t.calls)}</td><td class="text-right">${callTarget}</td><td class="text-right"><span class="${exec>=80?'badge-good':exec>=50?'badge-warning':'badge-critical'} badge">${exec}%</span></td><td class="text-right">${fmtH(t.call_hours)}</td><td class="text-right">${avgMin}m</td><td class="text-right">${rpc !== '-' ? '€'+rpc : '-'}</td><td class="text-right">${epd}</td></tr>`;
+      }).join('');
+
+      // Weekly trend with enriched data
+      const bw = d.by_week || [];
+      if (bw.length > 0) {
+        const wLabels = bw.map(w => w.week);
+        const wCalls = bw.map(w => w.totals ? w.totals.calls : (w.total_calls || 0));
+        const wRev = bw.map(w => w.totals ? w.totals.revenue : 0);
+        const wWon = bw.map(w => w.totals ? w.totals.won : 0);
+        const datasets = [{label:'Total Calls',data:wCalls,borderColor:'#2196f3',backgroundColor:'rgba(33,150,243,0.1)',fill:true,tension:0.3,yAxisID:'y'}];
+        if (wRev.some(v => v > 0)) {
+          datasets.push({label:'Revenue (€K)',data:wRev.map(v=>v/1000),borderColor:'#4caf50',tension:0.3,fill:false,yAxisID:'y1'});
+        }
+        if (wWon.some(v => v > 0)) {
+          datasets.push({label:'Won Deals',data:wWon,borderColor:'#ff9800',tension:0.3,fill:false,yAxisID:'y'});
+        }
+        makeChart('chart-weekly', {
+          type: 'line', data: { labels: wLabels, datasets },
+          options: {responsive:true,maintainAspectRatio:false,plugins:{datalabels:{display:false},legend:{display:true}},scales:{y:{beginAtZero:true,position:'left'},y1:{beginAtZero:true,position:'right',grid:{drawOnChartArea:false},ticks:{callback:v=>'€'+v+'k'}}}}
+        });
+      }
+
+      // Email Efficiency Panel
+      document.getElementById('email-eff-body').innerHTML = team.map(t => {
+        const ratio = t.emails_received > 0 ? (t.emails_sent / t.emails_received).toFixed(1) : '-';
+        const epd = t.deals_won > 0 ? (t.emails_sent / t.deals_won).toFixed(1) : '-';
+        const eff = t.deals_won > 0 ? (t.emails_sent / t.deals_won < 15 ? 'HIGH' : t.emails_sent / t.deals_won < 30 ? 'MED' : 'LOW') : '-';
+        const cls = eff === 'HIGH' ? 'badge-good' : eff === 'MED' ? 'badge-warning' : eff === 'LOW' ? 'badge-critical' : '';
+        return `<tr><td>${t.name}</td><td class="text-right">${t.emails_sent}</td><td class="text-right">${t.emails_received}</td><td class="text-right">${ratio}</td><td class="text-right">${epd}</td><td class="text-right"><span class="${cls} badge">${eff}</span></td></tr>`;
+      }).join('');
+
+      // Connect Rate weekly trend
+      const crw = d.connect_rate_weekly || [];
+      if (crw.length > 0) {
+        makeChart('chart-connect-rate', {
+          type: 'line', data: {
+            labels: crw.map(w => w.week),
+            datasets: [{
+              label: 'Connect Rate %', data: crw.map(w => w.rate),
+              borderColor: '#2196f3', backgroundColor: 'rgba(33,150,243,0.1)',
+              fill: true, tension: 0.3, pointRadius: 4
+            }, {
+              label: '50% benchmark', data: crw.map(() => 50),
+              borderColor: '#f44336', borderDash: [5,5], pointRadius: 0, fill: false
+            }]
+          },
+          options: {responsive:true,maintainAspectRatio:false,plugins:{datalabels:{display:true,align:'top',font:{size:9},formatter:v=>v+'%'},legend:{display:true}},scales:{y:{min:0,max:100,ticks:{callback:v=>v+'%'}}}},
+          plugins: [ChartDataLabels]
+        });
+      }
+
+      // Call Direction table
+      document.getElementById('call-dir-body').innerHTML = team.map(t =>
+        `<tr><td>${t.name}</td><td class="text-right">${fmtN(t.calls_outbound||0)}</td><td class="text-right">${fmtN(t.calls_inbound||0)}</td><td class="text-right">${fmtN(t.calls_connected||0)}</td><td class="text-right"><span class="${(t.connect_rate||0)>=50?'badge-good':'badge-warning'} badge">${t.connect_rate||0}%</span></td></tr>`
+      ).join('');
+    }
+
+    let _sortCol = -1, _sortDir = 1;
+    function sortTeamTable(col) {
+      if (_sortCol === col) _sortDir *= -1; else { _sortCol = col; _sortDir = -1; }
+      const fields = [null,'revenue',null,null,'deals_won','deals_lost','win_rate','calls',null,null,null,'demos'];
+      const field = fields[col];
+      if (!field) return;
+      const sorted = [...window._teamData].sort((a,b) => (a[field]-b[field])*_sortDir);
+      renderPerfTable(sorted, window._repTarget);
+    }
+    function renderPerfTable(team, repTarget) {
+      document.getElementById('perf-body').innerHTML = team.map(t => {
+        const pct = repTarget > 0 ? (t.revenue/repTarget*100).toFixed(1) : 0;
+        return `<tr><td><a href="rep.html?rep=${t.owner_id}" style="color:inherit;text-decoration:none"><strong>${t.name}</strong></a></td><td class="text-right">${fmt(t.revenue)}</td><td class="text-right">${fmt(repTarget)}</td><td class="text-right"><span class="${pct>=100?'badge-good':pct>=75?'badge-warning':'badge-critical'} badge">${pct}%</span></td><td class="text-right">${t.deals_won}</td><td class="text-right">${t.deals_lost}</td><td class="text-right">${t.win_rate}%</td><td class="text-right">${fmtN(t.calls)}</td><td class="text-right">${fmtH(t.call_hours)}</td><td class="text-right">${t.emails_sent}</td><td class="text-right">${t.meetings}</td><td class="text-right">${t.demos}</td></tr>`;
+      }).join('');
+    }
+  </script>
+
+  <footer class="data-footer">
+    <script>document.currentScript.parentElement.innerHTML = 'Data updated: ' + (DASHBOARD_DATA.meta.generated_at || '').slice(0,16).replace('T',' ') + ' UTC | Source: HubSpot CRM API | Press ? for keyboard shortcuts';</script>
+  </footer>
+</body>
+</html>

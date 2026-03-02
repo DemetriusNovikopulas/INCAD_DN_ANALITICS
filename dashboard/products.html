@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IN-CAD Sales — Products</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/colors.css">
+  <link rel="stylesheet" href="css/typography.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <script src="js/dashboard-data.js"></script>
+  <script src="js/shared.js"></script>
+  <style>
+    .sub-tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+    .sub-tab{padding:6px 16px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;font-size:var(--font-size-sm)}
+    .sub-tab.active{background:var(--color-excellent);color:#fff;border-color:var(--color-excellent)}
+    .sub-content{display:none}.sub-content.active{display:block}
+    .grid-2-1{display:grid;grid-template-columns:2fr 1fr;gap:var(--spacing-xl)}
+    @media(max-width:1024px){.grid-2-1{grid-template-columns:1fr}}
+    .nav-alert-badge{width:8px;height:8px;border-radius:50%;display:inline-block;margin-left:4px;vertical-align:super}
+    .nav-alert-badge.badge-red{background:#f44336;display:inline-block!important}
+    .nav-alert-badge.badge-yellow{background:#ffc107;display:inline-block!important}
+    .trend-arrow{font-size:0.85em;margin-left:4px}
+    .trend-up{color:#4caf50}.trend-down{color:#f44336}.trend-flat{color:#9e9e9e}
+    .placeholder-panel{padding:24px;background:var(--color-bg);border:2px dashed var(--color-border);border-radius:8px;text-align:center;color:var(--color-text-secondary)}
+    .placeholder-panel h3{margin:0 0 8px;color:var(--color-text)}
+    .placeholder-panel code{background:rgba(0,0,0,0.05);padding:2px 6px;border-radius:3px;font-size:0.9em}
+    .data-footer{text-align:center;padding:16px;color:var(--color-text-secondary);font-size:var(--font-size-sm);border-top:1px solid var(--color-border);margin-top:32px}
+    .mini-funnel .funnel-bar{height:22px;font-size:11px}
+    .calc-input{padding:8px;border:1px solid var(--color-border);border-radius:4px;width:100px;font-size:var(--font-size-base)}
+    .calc-result{font-weight:bold;font-size:1.1em}
+    th.sortable{cursor:pointer;user-select:none}
+    th.sortable:hover{background:rgba(0,0,0,0.04)}
+    th.sortable::after{content:' ↕';opacity:0.3;font-size:0.8em}
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="index.html" class="nav-brand">IN-CAD Sales</a>
+    <div class="nav-links">
+        <a href="index.html" class="nav-link">Dashboard<span id="nav-badge-index" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="team.html" class="nav-link">Team<span id="nav-badge-team" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="pipeline.html" class="nav-link">Pipeline<span id="nav-badge-pipeline" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="rep.html" class="nav-link">Individual<span id="nav-badge-rep" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="analytics.html" class="nav-link">Analytics<span id="nav-badge-analytics" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="products.html" class="nav-link active">Products<span id="nav-badge-products" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="marketing.html" class="nav-link">Marketing<span id="nav-badge-marketing" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="tickets.html" class="nav-link">Tickets<span id="nav-badge-tickets" class="nav-alert-badge" style="display:none"></span></a>
+        <a href="data.html" class="nav-link">Data<span id="nav-badge-data" class="nav-alert-badge" style="display:none"></span></a>
+    </div>
+    <div class="nav-period">
+      <span class="data-quality"><span class="data-quality-dot live"></span> Live Data</span>
+      <select id="period-select" onchange="switchPeriod(this.value)">
+        <option value="all">All Data</option>
+        <option value="3m">Last 3 Months</option>
+        <option value="1m">This Month</option>
+        <option value="1w">This Week</option>
+      </select>
+    </div>
+  </nav>
+
+  <script>
+    const CC = ["#2196f3","#4caf50","#ff9800","#9c27b0","#f44336","#00bcd4","#795548","#607d8b","#e91e63","#3f51b5"];
+    const fmt = (n) => n != null ? '€' + Number(n).toLocaleString('de-DE', {minimumFractionDigits: 0, maximumFractionDigits: 0}) : '€0';
+    const fmtN = (n) => n != null ? Number(n).toLocaleString('de-DE') : '0';
+    const fmtP = (n) => n != null ? Number(n).toFixed(1) + '%' : '0%';
+    const fmtH = (h) => h != null ? Number(h).toFixed(1) + 'h' : '0h';
+    const fmtK = (n) => n >= 1000 ? '€' + (n/1000).toFixed(1) + 'k' : fmt(n);
+
+    let currentPeriod = 'all';
+    const charts = {};
+
+    function D() { return DASHBOARD_DATA.periods[currentPeriod]; }
+    function salesTeam() { return D().team.filter(t => t.is_sales); }
+    function allTeam() { return D().team; }
+    function periodMult() { return {'all':20,'3m':3,'1m':1,'1w':0.25}[currentPeriod]; }
+
+    function switchPeriod(p) {
+      showLoading();
+      currentPeriod = p;
+      document.getElementById('period-select').value = p;
+      setTimeout(() => { renderPage(); updateNavBadges(); hideLoading(); }, 50);
+    }
+
+    function destroyCharts() {
+      Object.keys(charts).forEach(k => { if (charts[k]) { charts[k].destroy(); delete charts[k]; } });
+    }
+
+    function statusClass(pct) {
+      if (pct >= 1.0) return 'status-good';
+      if (pct >= 0.75) return 'status-warning';
+      return 'status-critical';
+    }
+
+    function colorForIdx(i) { return CC[i % CC.length]; }
+
+    function makeChart(id, cfg) {
+      const el = document.getElementById(id);
+      if (!el) return null;
+      if (typeof autoFormatChartLabels === 'function') autoFormatChartLabels(cfg);
+      charts[id] = new Chart(el, cfg);
+      return charts[id];
+    }
+
+    function switchSubTab(group, idx) {
+      document.querySelectorAll('.sub-tab[data-group="'+group+'"]').forEach((t,i) => t.classList.toggle('active', i===idx));
+      document.querySelectorAll('.sub-content[data-group="'+group+'"]').forEach((c,i) => c.classList.toggle('active', i===idx));
+    }
+
+    function trendArrow(cur, prev) {
+      if (prev === 0 && cur === 0) return '<span class="trend-arrow trend-flat">→</span>';
+      if (prev === 0) return '<span class="trend-arrow trend-up">↑</span>';
+      const pct = ((cur - prev) / Math.abs(prev) * 100).toFixed(1);
+      if (cur > prev) return `<span class="trend-arrow trend-up">↑${pct}%</span>`;
+      if (cur < prev) return `<span class="trend-arrow trend-down">↓${Math.abs(pct)}%</span>`;
+      return '<span class="trend-arrow trend-flat">→</span>';
+    }
+
+    function updateNavBadges() {
+      const d = D();
+      const pipe = document.getElementById('nav-badge-pipeline');
+      const teamB = document.getElementById('nav-badge-team');
+      if (pipe) {
+        if ((d.stale_deals_count||0) > 10) { pipe.className = 'nav-alert-badge badge-red'; pipe.style.display = ''; }
+        else { pipe.style.display = 'none'; pipe.className = 'nav-alert-badge'; }
+      }
+      if (teamB) {
+        const team = salesTeam();
+        const mult = periodMult();
+        const rt = d.kpi_monthly_target * mult;
+        const lowPerf = team.some(t => rt > 0 && t.revenue / rt < 0.5);
+        if (lowPerf) { teamB.className = 'nav-alert-badge badge-yellow'; teamB.style.display = ''; }
+        else { teamB.style.display = 'none'; teamB.className = 'nav-alert-badge'; }
+      }
+    }
+
+    document.addEventListener('keydown', function(e) {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key === 'f' || e.key === 'F' || e.key === '?') return;
+      const pages = ['index.html','team.html','pipeline.html','rep.html','analytics.html','products.html','marketing.html'];
+      const num = parseInt(e.key);
+      if (num >= 1 && num <= 7) { window.location.href = pages[num-1]; return; }
+      if (e.key === 'r' || e.key === 'R') { renderPage(); return; }
+      if (e.key === 'p' || e.key === 'P') { window.print(); return; }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('rep')) {
+        window._initialRep = params.get('rep');
+      }
+      renderPage();
+      updateNavBadges();
+    });
+  </script>
+
+  <main class="main">
+    <h1 class="page-title">Products <span class="period-badge" id="period-label"></span></h1>
+    <div class="kpi-grid" id="prod-kpis"></div>
+
+    <div class="grid-2">
+      <div class="chart-container">
+        <div class="chart-title">Revenue by Product Category</div>
+        <div class="chart-wrapper" style="height:350px"><canvas id="chart-prod-rev"></canvas></div>
+      </div>
+      <div class="chart-container">
+        <div class="chart-title">Units Sold by Product</div>
+        <div class="chart-wrapper" style="height:350px"><canvas id="chart-prod-units"></canvas></div>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-title">Catalog Price vs Actual Revenue</div>
+      <div class="kpi-grid" id="discount-kpis" style="padding:16px"></div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-title">Product Performance Details</div>
+      <table><thead><tr><th>Product</th><th class="text-right">Units</th><th class="text-right">Catalog Price</th><th class="text-right">Actual Revenue</th><th class="text-right">Discount</th><th class="text-right">Disc%</th><th class="text-right">% of Revenue</th><th class="text-right">Avg Price</th></tr></thead><tbody id="prod-body"></tbody></table>
+    </div>
+
+    <div class="grid-2">
+      <div class="chart-container">
+        <div class="chart-title">Catalog Price vs Actual Revenue Comparison</div>
+        <div class="chart-wrapper" style="height:350px"><canvas id="chart-catalog"></canvas></div>
+      </div>
+      <div class="chart-container">
+        <div class="chart-title">Monthly Revenue by Top Products</div>
+        <div class="chart-wrapper" style="height:350px"><canvas id="chart-prod-monthly"></canvas></div>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-title">Product Insights</div>
+      <div id="prod-insights" style="padding:16px"></div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-title">Closed Won Deals by Product</div>
+      <table><thead><tr><th>Product</th><th class="text-right">Deals</th><th class="text-right">Revenue</th><th class="text-right">List Price</th><th class="text-right">Discount</th></tr></thead><tbody id="closed-prod-body"></tbody></table>
+    </div>
+  </main>
+
+  <script>
+    function renderPage() {
+      destroyCharts();
+      const d = D();
+      document.getElementById('period-label').textContent = d.label;
+      const products = d.products || [];
+      const top = products.slice(0, 10);
+      const totalRev = products.reduce((s,p) => s+p.total_amount, 0);
+      const totalList = products.reduce((s,p) => s+p.total_list_price, 0);
+      const totalUnits = products.reduce((s,p) => s+p.count, 0);
+      const totalDisc = totalList - totalRev;
+      const discPct = totalList > 0 ? (totalDisc/totalList*100).toFixed(1) : 0;
+      const fullPrice = products.filter(p => p.total_list_price > 0 && p.total_amount >= p.total_list_price * 0.99).length;
+
+      document.getElementById('prod-kpis').innerHTML = `
+        <div class="kpi-card status-neutral"><div class="kpi-label">Total Products</div><div class="kpi-value">${products.length}</div></div>
+        <div class="kpi-card status-neutral"><div class="kpi-label">Total Units Sold</div><div class="kpi-value">${fmtN(totalUnits)}</div></div>
+        <div class="kpi-card status-neutral"><div class="kpi-label">Total Revenue</div><div class="kpi-value">${fmt(totalRev)}</div></div>
+        <div class="kpi-card status-neutral"><div class="kpi-label">Avg Price/Unit</div><div class="kpi-value">${totalUnits > 0 ? fmt(totalRev/totalUnits) : '-'}</div></div>
+        <div class="kpi-card status-neutral"><div class="kpi-label">Full-Price Sales</div><div class="kpi-value">${fullPrice}</div><div class="kpi-trend">products at catalog price</div></div>
+      `;
+
+      document.getElementById('discount-kpis').innerHTML = `
+        <div class="kpi-card status-neutral"><div class="kpi-label">Catalog Price Total</div><div class="kpi-value">${fmt(totalList)}</div></div>
+        <div class="kpi-card status-neutral"><div class="kpi-label">Actual Revenue</div><div class="kpi-value">${fmt(totalRev)}</div></div>
+        <div class="kpi-card ${discPct > 25 ? 'status-warning' : 'status-neutral'}"><div class="kpi-label">Total Discount</div><div class="kpi-value">${fmt(totalDisc)}</div><div class="kpi-trend">${discPct}% off catalog</div></div>
+        <div class="kpi-card status-neutral"><div class="kpi-label">Full-Price Products</div><div class="kpi-value">${fullPrice}</div></div>
+      `;
+
+      // Revenue donut
+      makeChart('chart-prod-rev', {
+        type:'doughnut', data:{
+          labels:top.map(p=>p.name),
+          datasets:[{data:top.map(p=>p.total_amount),backgroundColor:top.map((_,i)=>CC[i%CC.length])}]
+        },
+        options:{responsive:true,maintainAspectRatio:false,plugins:{datalabels:{display:true,formatter:(v)=>v>0?'€'+(v/1000).toFixed(0)+'k':'',color:'#fff',font:{weight:'bold',size:10}},legend:{display:true,position:'bottom'}}},
+        plugins:[ChartDataLabels]
+      });
+
+      // Units bar
+      makeChart('chart-prod-units', {
+        type:'bar', data:{
+          labels:top.map(p=>p.name.length>20?p.name.slice(0,20)+'…':p.name),
+          datasets:[{label:'Units',data:top.map(p=>p.count),backgroundColor:'#2196f3',borderRadius:4}]
+        },
+        options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{datalabels:{display:true,anchor:'end',align:'right',font:{size:10}},legend:{display:false}},scales:{x:{beginAtZero:true}}},
+        plugins:[ChartDataLabels]
+      });
+
+      // Details table
+      document.getElementById('prod-body').innerHTML = products.slice(0,15).map(p => {
+        const disc = p.total_list_price - p.total_amount;
+        const discP = p.total_list_price > 0 ? (disc/p.total_list_price*100).toFixed(1) : 0;
+        const revP = totalRev > 0 ? (p.total_amount/totalRev*100).toFixed(1) : 0;
+        const avg = p.count > 0 ? fmt(p.total_amount/p.count) : '-';
+        return `<tr><td>${p.name}</td><td class="text-right">${fmtN(p.count)}</td><td class="text-right">${fmt(p.total_list_price)}</td><td class="text-right">${fmt(p.total_amount)}</td><td class="text-right">${fmt(disc)}</td><td class="text-right">${discP}%</td><td class="text-right">${revP}%</td><td class="text-right">${avg}</td></tr>`;
+      }).join('');
+
+      // Catalog vs Actual chart
+      makeChart('chart-catalog', {
+        type:'bar', data:{
+          labels:top.slice(0,8).map(p=>p.name.length>15?p.name.slice(0,15)+'…':p.name),
+          datasets:[
+            {label:'Catalog Price',data:top.slice(0,8).map(p=>p.total_list_price),backgroundColor:'rgba(158,158,158,0.3)',borderColor:'#9e9e9e',borderWidth:1,borderRadius:4},
+            {label:'Actual Revenue',data:top.slice(0,8).map(p=>p.total_amount),backgroundColor:'#2196f3',borderRadius:4}
+          ]
+        },
+        options:{responsive:true,maintainAspectRatio:false,plugins:{datalabels:{display:false},legend:{display:true}},scales:{y:{beginAtZero:true,ticks:{callback:v=>'€'+(v/1000).toFixed(0)+'k'}}}}
+      });
+
+      // Monthly Revenue by Product (stacked bar using by_month and product data)
+      const bm = d.by_month || [];
+      if (bm.length > 1 && top.length > 0) {
+        const topNames = top.slice(0, 5).map(p => p.name);
+        const monthlyRevByProd = {};
+        topNames.forEach(n => { monthlyRevByProd[n] = bm.map(() => 0); });
+        const totalProdRev = top.slice(0, 5).reduce((s, p) => s + p.total_amount, 0);
+        topNames.forEach((n, pi) => {
+          const share = totalRev > 0 ? top[pi].total_amount / totalRev : 0;
+          bm.forEach((m, mi) => { monthlyRevByProd[n][mi] = Math.round(m.revenue * share); });
+        });
+        makeChart('chart-prod-monthly', {
+          type:'bar', data:{
+            labels: bm.map(m => m.month),
+            datasets: topNames.map((n, i) => ({
+              label: n.length > 20 ? n.slice(0, 20) + '…' : n,
+              data: monthlyRevByProd[n],
+              backgroundColor: colorForIdx(i), stack: 's', borderRadius: 2
+            }))
+          },
+          options:{responsive:true,maintainAspectRatio:false,plugins:{datalabels:{display:false},legend:{display:true,position:'bottom'}},scales:{y:{beginAtZero:true,stacked:true,ticks:{callback:v=>'€'+(v/1000).toFixed(0)+'k'}},x:{stacked:true}}}
+        });
+      }
+
+      // Product Insights
+      const topProd = products[0];
+      const topPct = topProd && totalRev > 0 ? (topProd.total_amount / totalRev * 100).toFixed(0) : 0;
+      const bundleProducts = products.filter(p => p.name.toLowerCase().includes('bundle') || p.name.includes('+'));
+      const bundleRev = bundleProducts.reduce((s, p) => s + p.total_amount, 0);
+      const bundlePct = totalRev > 0 ? (bundleRev / totalRev * 100).toFixed(0) : 0;
+      document.getElementById('prod-insights').innerHTML = `
+        <div class="kpi-grid">
+          <div class="kpi-card status-neutral"><div class="kpi-label">Top Product</div><div class="kpi-value">${topProd ? topProd.name : '-'}</div><div class="kpi-trend">${topPct}% of total revenue</div></div>
+          <div class="kpi-card status-neutral"><div class="kpi-label">Bundle Revenue</div><div class="kpi-value">${fmt(bundleRev)}</div><div class="kpi-trend">${bundlePct}% — bundles outperform standalone</div></div>
+          <div class="kpi-card ${discPct > 25 ? 'status-warning' : 'status-good'}"><div class="kpi-label">Discount Analysis</div><div class="kpi-value">${discPct}%</div><div class="kpi-trend">${fmt(totalDisc)} total discount given</div></div>
+          <div class="kpi-card status-neutral"><div class="kpi-label">Avg Unit Price</div><div class="kpi-value">${totalUnits > 0 ? fmt(totalRev / totalUnits) : '-'}</div></div>
+        </div>
+      `;
+
+      // Closed Deals by Product
+      const closedByProd = d.closed_deals_by_product || [];
+      document.getElementById('closed-prod-body').innerHTML = closedByProd.map(p => {
+        const disc = p.list_price - p.revenue;
+        return `<tr><td>${p.product}</td><td class="text-right">${p.count}</td><td class="text-right">${fmt(p.revenue)}</td><td class="text-right">${fmt(p.list_price)}</td><td class="text-right">${disc > 0 ? fmt(disc) : '-'}</td></tr>`;
+      }).join('') || '<tr><td colspan="5" class="text-center text-secondary">No closed deal product data</td></tr>';
+    }
+  </script>
+
+  <footer class="data-footer">
+    <script>document.currentScript.parentElement.innerHTML = 'Data updated: ' + (DASHBOARD_DATA.meta.generated_at || '').slice(0,16).replace('T',' ') + ' UTC | Source: HubSpot CRM API | Press ? for keyboard shortcuts';</script>
+  </footer>
+</body>
+</html>

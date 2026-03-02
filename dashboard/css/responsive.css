@@ -1,0 +1,180 @@
+/* ==========================================================================
+   IN-CAD Sales Dashboard - Responsive Breakpoints
+   Desktop-first approach
+   ========================================================================== */
+
+/* ==========================================================================
+   Large Tablets / Small Desktops (1024px - 1279px)
+   ========================================================================== */
+
+@media (max-width: 1279px) {
+  .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+  .grid-2 { gap: 16px; }
+  .chart-container { padding: 16px; }
+  .nav-link { font-size: 0.8rem; padding: 8px 10px; }
+}
+
+/* ==========================================================================
+   Tablets (768px - 1023px)
+   ========================================================================== */
+
+@media (max-width: 1023px) {
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .grid-2 { grid-template-columns: 1fr; }
+  
+  .nav {
+    flex-wrap: wrap;
+    padding: 12px;
+  }
+  
+  .nav-links {
+    order: 3;
+    width: 100%;
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  
+  .nav-brand { order: 1; }
+  .nav-period { order: 2; }
+  
+  /* Scrollable tabs */
+  .tab-nav,
+  .sub-tabs {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    flex-wrap: nowrap;
+  }
+  .tab-nav::-webkit-scrollbar,
+  .sub-tabs::-webkit-scrollbar { display: none; }
+  .tab-btn,
+  .sub-tab { white-space: nowrap; }
+  
+  .table-container { overflow-x: auto; }
+  .main { padding: 16px; }
+  .page-title { font-size: 1.5rem; }
+}
+
+/* ==========================================================================
+   Mobile (up to 767px)
+   ========================================================================== */
+
+@media (max-width: 767px) {
+  .kpi-grid { grid-template-columns: 1fr; gap: 10px; }
+  .kpi-value { font-size: 1.5rem; }
+  .kpi-label { font-size: 0.7rem; }
+  
+  .nav { padding: 10px; }
+  .nav-brand { font-size: 1rem; }
+  
+  /* Hamburger menu — links hidden by default, toggled by JS */
+  .nav-links { display: none; }
+  .nav-links.mobile-open {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    order: 3;
+  }
+  .nav-link {
+    padding: 10px;
+    border-bottom: 1px solid #eee;
+  }
+  
+  /* Mobile hamburger button (injected by shared.js) */
+  .mobile-menu-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--color-border, #dee2e6);
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+    font-size: 1.2rem;
+    order: 0;
+  }
+  
+  .nav-period {
+    width: 100%;
+    margin-top: 10px;
+    flex-direction: column;
+    gap: 8px;
+  }
+  
+  #period-select { width: 100%; }
+  #compare-select { width: 100%; margin-left: 0 !important; margin-top: 4px; }
+  
+  .chart-wrapper { height: 220px !important; }
+  .main { padding: 12px; }
+  .page-title { font-size: 1.25rem; margin-bottom: 12px; }
+  .period-badge { font-size: 0.7rem; padding: 6px 10px; }
+  
+  table { font-size: 0.7rem; }
+  th, td { padding: 6px 8px; }
+  
+  .alerts-panel { padding: 12px; }
+  .alert-item { padding: 10px; }
+  
+  .hide-mobile { display: none !important; }
+  
+  .funnel-label { min-width: 100px; font-size: 0.7rem; }
+  .funnel-value { min-width: 60px; font-size: 0.7rem; }
+  .funnel-bar { height: 24px; font-size: 0.65rem; }
+  
+  .sub-tabs { gap: 4px; }
+  .sub-tab { padding: 5px 10px; font-size: 0.75rem; }
+}
+
+/* ==========================================================================
+   Print Styles
+   ========================================================================== */
+
+@media print {
+  .nav,
+  .mobile-menu-btn { display: none; }
+  
+  .kpi-card,
+  .chart-container,
+  .table-container {
+    box-shadow: none;
+    border: 1px solid #ddd;
+  }
+  
+  .main { padding: 0; max-width: 100%; }
+  .chart-container { page-break-inside: avoid; }
+  .kpi-grid { page-break-inside: avoid; }
+  
+  .tab-nav, .sub-tabs, #period-select, #compare-select { display: none; }
+  .tab-content, .sub-content { display: block !important; }
+  
+  .page-title::after {
+    content: ' — IN-CAD Sales Dashboard';
+    font-size: 0.5em;
+    color: #666;
+  }
+}
+
+/* ==========================================================================
+   High DPI / Retina Displays
+   ========================================================================== */
+
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+  .kpi-card,
+  .chart-container,
+  table, th, td { border-width: 0.5px; }
+}
+
+/* ==========================================================================
+   Reduced Motion
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

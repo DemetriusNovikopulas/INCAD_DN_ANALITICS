@@ -1,0 +1,177 @@
+{
+  "690376406": {
+    "label": "New Deal",
+    "pipeline": "CAD+Metall",
+    "pipeline_id": "default",
+    "order": 0,
+    "is_closed": false
+  },
+  "1551961280": {
+    "label": "Infomail sent",
+    "pipeline": "CAD+Metall",
+    "pipeline_id": "default",
+    "order": 1,
+    "is_closed": false
+  },
+  "3004843237": {
+    "label": "1st call is done",
+    "pipeline": "CAD+Metall",
+    "pipeline_id": "default",
+    "order": 2,
+    "is_closed": false
+  },
+  "appointmentscheduled": {
+    "label": "Offer sent",
+    "pipeline": "CAD+Metall",
+    "pipeline_id": "default",
+    "order": 3,
+    "is_closed": false
+  },
+  "presentationscheduled": {
+    "label": "Need to push",
+    "pipeline": "CAD+Metall",
+    "pipeline_id": "default",
+    "order": 4,
+    "is_closed": false
+  },
+  "decisionmakerboughtin": {
+    "label": "Test Installation and Usage",
+    "pipeline": "CAD+Metall",
+    "pipeline_id": "default",
+    "order": 5,
+    "is_closed": false
+  },
+  "qualifiedtobuy": {
+    "label": "Qualified To Buy (waiting signed offer)",
+    "pipeline": "CAD+Metall",
+    "pipeline_id": "default",
+    "order": 6,
+    "is_closed": false
+  },
+  "contractsent": {
+    "label": "Scrape and update",
+    "pipeline": "CAD+Metall",
+    "pipeline_id": "default",
+    "order": 7,
+    "is_closed": false
+  },
+  "691975359": {
+    "label": "Waiting money",
+    "pipeline": "CAD+Metall",
+    "pipeline_id": "default",
+    "order": 8,
+    "is_closed": false
+  },
+  "closedwon": {
+    "label": "Closed Won",
+    "pipeline": "CAD+Metall",
+    "pipeline_id": "default",
+    "order": 9,
+    "is_closed": true
+  },
+  "closedlost": {
+    "label": "Closed Lost",
+    "pipeline": "CAD+Metall",
+    "pipeline_id": "default",
+    "order": 10,
+    "is_closed": true
+  },
+  "691975367": {
+    "label": "Postponed (reason)",
+    "pipeline": "CAD+Metall",
+    "pipeline_id": "default",
+    "order": 11,
+    "is_closed": false
+  },
+  "751062482": {
+    "label": "New Customer (other CAD)",
+    "pipeline": "CAD+Metall",
+    "pipeline_id": "default",
+    "order": 12,
+    "is_closed": false
+  },
+  "2652426432": {
+    "label": "New Deal",
+    "pipeline": "CAD or MetallPRO only",
+    "pipeline_id": "1948424381",
+    "order": 0,
+    "is_closed": false
+  },
+  "2652426433": {
+    "label": "Infomail sent",
+    "pipeline": "CAD or MetallPRO only",
+    "pipeline_id": "1948424381",
+    "order": 1,
+    "is_closed": false
+  },
+  "3005285605": {
+    "label": "1st call done",
+    "pipeline": "CAD or MetallPRO only",
+    "pipeline_id": "1948424381",
+    "order": 2,
+    "is_closed": false
+  },
+  "2652426434": {
+    "label": "Offer sent",
+    "pipeline": "CAD or MetallPRO only",
+    "pipeline_id": "1948424381",
+    "order": 3,
+    "is_closed": false
+  },
+  "2652426435": {
+    "label": "Need to push",
+    "pipeline": "CAD or MetallPRO only",
+    "pipeline_id": "1948424381",
+    "order": 4,
+    "is_closed": false
+  },
+  "2652426436": {
+    "label": "Test installation and usage",
+    "pipeline": "CAD or MetallPRO only",
+    "pipeline_id": "1948424381",
+    "order": 5,
+    "is_closed": false
+  },
+  "2652426437": {
+    "label": "Qualified to buy",
+    "pipeline": "CAD or MetallPRO only",
+    "pipeline_id": "1948424381",
+    "order": 6,
+    "is_closed": true
+  },
+  "2652426438": {
+    "label": "Scrape and update",
+    "pipeline": "CAD or MetallPRO only",
+    "pipeline_id": "1948424381",
+    "order": 7,
+    "is_closed": true
+  },
+  "2652426461": {
+    "label": "Waiting money",
+    "pipeline": "CAD or MetallPRO only",
+    "pipeline_id": "1948424381",
+    "order": 8,
+    "is_closed": false
+  },
+  "2652426462": {
+    "label": "Closed won",
+    "pipeline": "CAD or MetallPRO only",
+    "pipeline_id": "1948424381",
+    "order": 9,
+    "is_closed": false
+  },
+  "2652426463": {
+    "label": "closed lost",
+    "pipeline": "CAD or MetallPRO only",
+    "pipeline_id": "1948424381",
+    "order": 10,
+    "is_closed": false
+  },
+  "2652426464": {
+    "label": "postponed (reason)",
+    "pipeline": "CAD or MetallPRO only",
+    "pipeline_id": "1948424381",
+    "order": 11,
+    "is_closed": false
+  }
+}
